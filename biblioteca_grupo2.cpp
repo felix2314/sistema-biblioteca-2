@@ -827,3 +827,415 @@ void leerFecha(const char mensaje[], Fecha &f) {
     }
 }
 
+/* ---------- PRESTAMOS Y DEVOLUCIONES (Chavez) ---------- */
+
+/** @brief Registra un prestamo validando usuario, libro, stock y lista de espera.
+ *  @param prestamos arreglo de prestamos.
+ *  @param cantP (por referencia) cantidad de prestamos.
+ *  @param libros arreglo de libros (se actualiza el stock).
+ *  @param reservas arreglo de reservas (se marca la atendida). */
+void registrarPrestamo(Prestamo prestamos[], int &cantP, Libro libros[], int cantL,
+                       Usuario usuarios[], int cantU, Reserva reservas[], int cantR) {
+    if (cantP >= MAX_PRESTAMOS) {
+        cout << "Error: se alcanzo la capacidad maxima de prestamos." << endl;
+        return;
+    }
+    char codUsuario[15], codLibro[15];
+    leerTexto("Codigo de usuario: ", codUsuario, 15);
+    int posU = buscarUsuarioPorCodigo(usuarios, cantU, codUsuario);
+    if (posU == -1) {
+        cout << "Error: el usuario no esta registrado." << endl;
+        return;
+    }
+    if (usuarios[posU].sancionado) {
+        cout << "Error: el usuario se encuentra sancionado." << endl;
+        return;
+    }
+    leerTexto("Codigo de libro: ", codLibro, 15);
+    int posL = busquedaBinariaRecursiva(libros, 0, cantL - 1, codLibro);
+    if (posL == -1) {
+        cout << "Error: el libro no existe." << endl;
+        return;
+    }
+    if (!libros[posL].activo) {
+        cout << "Error: el libro esta dado de baja." << endl;
+        return;
+    }
+    if (libros[posL].disponibles <= 0) {
+        cout << "Error: no hay ejemplares disponibles. Puede reservar el libro (opcion 8)." << endl;
+        return;
+    }
+    int posR = siguienteEnEspera(reservas, cantR, codLibro);
+    if (posR != -1 && libros[posL].disponibles == 1 && compararTexto(reservas[posR].codUsuario, codUsuario) != 0) {
+        cout << "Error: el ultimo ejemplar esta reservado para otro usuario en espera." << endl;
+        return;
+    }
+    for (int i = 0; i < cantP; i++) {
+        if (!prestamos[i].devuelto && compararTexto(prestamos[i].codUsuario, codUsuario) == 0 &&
+            compararTexto(prestamos[i].codLibro, codLibro) == 0) {
+            cout << "Error: el usuario ya tiene prestado este libro." << endl;
+            return;
+        }
+    }
+    Fecha fechaSalida, fechaLimite;
+    leerFecha("Fecha de salida", fechaSalida);
+    calcularFechaLimite(fechaSalida, PLAZO_DIAS, fechaLimite);
+    Prestamo &p = prestamos[cantP];
+    p.idPrestamo = cantP + 1;
+    copiarTexto(p.codLibro, codLibro);
+    copiarTexto(p.codUsuario, codUsuario);
+    p.fechaSalida = fechaSalida;
+    p.fechaLimite = fechaLimite;
+    p.fechaDevolucion.dia = 0;
+    p.fechaDevolucion.mes = 0;
+    p.fechaDevolucion.anio = 0;
+    p.devuelto = false;
+    p.multa = 0;
+    cantP++;
+    libros[posL].disponibles--;
+    libros[posL].vecesPrestado++;
+    for (int i = 0; i < cantR; i++) {  /* sale de la lista de espera */
+        if (!reservas[i].atendida && compararTexto(reservas[i].codLibro, codLibro) == 0 &&
+            compararTexto(reservas[i].codUsuario, codUsuario) == 0) {
+            reservas[i].atendida = true;
+        }
+    }
+    cout << "Prestamo registrado. Numero de prestamo: " << p.idPrestamo << ". Fecha limite de devolucion: ";
+    mostrarFecha(fechaLimite);
+    cout << endl;
+}
+
+/** @brief Registra la devolucion, repone stock, calcula la multa y avisa a la lista de espera.
+ *  @param prestamos arreglo de prestamos.
+ *  @param cantP cantidad de prestamos.
+ *  @param tarifa multa por dia de retraso (por valor). */
+void registrarDevolucion(Prestamo prestamos[], int cantP, Libro libros[], int cantL,
+                         Usuario usuarios[], int cantU, Reserva reservas[], int cantR,
+                         float tarifa) {
+    if (cantP == 0) {
+        cout << "No hay prestamos registrados." << endl;
+        return;
+    }
+    int id = leerEntero("Numero de prestamo: ", 1, MAX_PRESTAMOS);
+    int pos = -1;
+    for (int i = 0; i < cantP; i++) {
+        if (prestamos[i].idPrestamo == id && !prestamos[i].devuelto) pos = i;
+    }
+    if (pos == -1) {
+        cout << "Error: no existe un prestamo pendiente con ese numero." << endl;
+        return;
+    }
+    Fecha fechaReal;
+    int dif;
+    do {
+        leerFecha("Fecha real de devolucion", fechaReal);
+        dif = diferenciaDias(prestamos[pos].fechaSalida, fechaReal);
+        if (dif < 0) cout << "Error: la fecha es anterior a la fecha de salida." << endl;
+    } while (dif < 0);
+    prestamos[pos].fechaDevolucion = fechaReal;
+    prestamos[pos].devuelto = true;
+    int posL = busquedaBinariaRecursiva(libros, 0, cantL - 1, prestamos[pos].codLibro);
+    if (posL != -1) libros[posL].disponibles++;
+    int diasRetraso = diferenciaDias(prestamos[pos].fechaLimite, fechaReal);
+    if (diasRetraso > 0) {
+        prestamos[pos].multa = calcularMulta(diasRetraso, tarifa);
+        int posU = buscarUsuarioPorCodigo(usuarios, cantU, prestamos[pos].codUsuario);
+        if (posU != -1) usuarios[posU].sancionado = true;
+        cout << "Retraso de " << diasRetraso << " dias. Multa: S/ ";
+        mostrarMonto(prestamos[pos].multa);
+        cout << ". El usuario queda sancionado." << endl;
+    } else {
+        cout << "Devolucion registrada a tiempo." << endl;
+    }
+    int posR = siguienteEnEspera(reservas, cantR, prestamos[pos].codLibro);
+    if (posR != -1) {
+        cout << "Notificar al usuario " << reservas[posR].codUsuario << ": el libro reservado ya esta disponible." << endl;
+    }
+}
+
+/* ---------- RESERVAS - LISTA DE ESPERA (Chavez) ---------- */
+
+/** @brief Agrega una reserva al final de la cola de un libro sin ejemplares disponibles.
+ *  @param reservas arreglo de reservas.
+ *  @param cantR (por referencia) cantidad de reservas. */
+void registrarReserva(Reserva reservas[], int &cantR, Libro libros[], int cantL, Usuario usuarios[], int cantU) {
+    if (cantR >= MAX_RESERVAS) {
+        cout << "Error: se alcanzo la capacidad maxima de reservas." << endl;
+        return;
+    }
+    char codUsuario[15], codLibro[15];
+    leerTexto("Codigo de usuario: ", codUsuario, 15);
+    if (buscarUsuarioPorCodigo(usuarios, cantU, codUsuario) == -1) {
+        cout << "Error: el usuario no esta registrado." << endl;
+        return;
+    }
+    leerTexto("Codigo de libro: ", codLibro, 15);
+    int posL = busquedaBinariaRecursiva(libros, 0, cantL - 1, codLibro);
+    if (posL == -1 || !libros[posL].activo) {
+        cout << "Error: el libro no existe o esta dado de baja." << endl;
+        return;
+    }
+    if (libros[posL].disponibles > 0) {
+        cout << "El libro tiene ejemplares disponibles; no requiere reserva." << endl;
+        return;
+    }
+    for (int i = 0; i < cantR; i++) {
+        if (!reservas[i].atendida && compararTexto(reservas[i].codLibro, codLibro) == 0 &&
+            compararTexto(reservas[i].codUsuario, codUsuario) == 0) {
+            cout << "Error: el usuario ya esta en la lista de espera de este libro." << endl;
+            return;
+        }
+    }
+    Fecha fechaReserva;
+    leerFecha("Fecha de reserva", fechaReserva);
+    reservas[cantR].idReserva = cantR + 1;
+    copiarTexto(reservas[cantR].codLibro, codLibro);
+    copiarTexto(reservas[cantR].codUsuario, codUsuario);
+    reservas[cantR].fechaReserva = fechaReserva;
+    reservas[cantR].atendida = false;
+    cantR++;
+    cout << "Reserva registrada correctamente." << endl;
+}
+
+/** @brief Busca la reserva pendiente mas antigua de un libro.
+ *  @return posicion de la reserva o -1 si no hay lista de espera. */
+int siguienteEnEspera(Reserva reservas[], int cantR, char codLibro[]) {
+    for (int i = 0; i < cantR; i++) {
+        if (!reservas[i].atendida && compararTexto(reservas[i].codLibro, codLibro) == 0) return i;
+    }
+    return -1;
+}
+
+/** @brief Muestra, en orden de llegada, los usuarios en espera de un libro. */
+void consultarListaEspera(Reserva reservas[], int cantR, char codLibro[], Usuario usuarios[], int cantU) {
+    int n = 0;
+    for (int i = 0; i < cantR; i++) {
+        if (reservas[i].atendida || compararTexto(reservas[i].codLibro, codLibro) != 0) continue;
+        n++;
+        int posU = buscarUsuarioPorCodigo(usuarios, cantU, reservas[i].codUsuario);
+        cout << n << ". " << reservas[i].codUsuario << " - " << (posU != -1 ? usuarios[posU].nombres : "(usuario no encontrado)")
+             << " - reservado el ";
+        mostrarFecha(reservas[i].fechaReserva);
+        cout << endl;
+    }
+    if (n == 0) cout << "No hay usuarios en espera para este libro.";
+}
+
+/* ---------- REPORTES (Guerrero) ---------- */
+
+/** @brief Ranking de libros mas prestados usando apuntadores.
+ *  @param ptrLibros apuntador al primer libro.
+ *  @param cantL cantidad de libros. */
+void reporteLibrosMasPrestados(Libro *ptrLibros, int cantL) {
+    Libro *lista[MAX_LIBROS];
+    Libro *p = ptrLibros;
+    int n = 0;
+    for (int i = 0; i < cantL; i++) {  /* recorrido con apuntadores */
+        if (p->activo && p->vecesPrestado > 0) {
+            lista[n] = p;
+            n++;
+        }
+        p = p + 1;
+    }
+    for (int i = 0; i < n - 1; i++) {  /* burbuja, de mayor a menor */
+        for (int j = 0; j < n - i - 1; j++) {
+            if (lista[j]->vecesPrestado < lista[j + 1]->vecesPrestado) {
+                Libro *aux = lista[j];
+                lista[j] = lista[j + 1];
+                lista[j + 1] = aux;
+            }
+        }
+    }
+    if (n == 0) {
+        cout << "Aun no hay prestamos registrados." << endl;
+        return;
+    }
+    for (int i = 0; i < n; i++) {
+        cout << i + 1 << ". " << lista[i]->titulo << " - Veces: " << lista[i]->vecesPrestado << endl;
+    }
+}
+
+/** @brief Lista los prestamos no devueltos cuya fecha limite ya paso.
+ *  @param hoy fecha actual (por valor). */
+void reportePrestamosVencidos(Prestamo prestamos[], int cantP, Fecha hoy) {
+    int n = 0;
+    for (int i = 0; i < cantP; i++) {
+        int dias = diferenciaDias(prestamos[i].fechaLimite, hoy);
+        if (!prestamos[i].devuelto && dias > 0) {
+            cout << "Prestamo " << prestamos[i].idPrestamo << " - usuario " << prestamos[i].codUsuario
+                 << " - libro " << prestamos[i].codLibro << " - limite ";
+            mostrarFecha(prestamos[i].fechaLimite);
+            cout << " - retraso " << dias << " dias" << endl;
+            n++;
+        }
+    }
+    if (n == 0) cout << "No hay prestamos vencidos a la fecha indicada." << endl;
+}
+
+/** @brief Muestra todos los prestamos (devueltos y pendientes) de un usuario. */
+void historialPrestamosUsuario(Prestamo prestamos[], int cantP, char codUsuario[]) {
+    int n = 0;
+    for (int i = 0; i < cantP; i++) {
+        if (compararTexto(prestamos[i].codUsuario, codUsuario) != 0) continue;
+        cout << "Prestamo " << prestamos[i].idPrestamo << " - libro " << prestamos[i].codLibro << " - salida ";
+        mostrarFecha(prestamos[i].fechaSalida);
+        cout << " - limite ";
+        mostrarFecha(prestamos[i].fechaLimite);
+        if (prestamos[i].devuelto) {
+            cout << " - devuelto ";
+            mostrarFecha(prestamos[i].fechaDevolucion);
+        } else {
+            cout << " - PENDIENTE";
+        }
+        cout << " - multa S/ ";
+        mostrarMonto(prestamos[i].multa);
+        cout << endl;
+        n++;
+    }
+    if (n == 0) cout << "El usuario no tiene prestamos registrados." << endl;
+}
+
+/* ---------- ARCHIVOS Y RESPALDO (Guerrero) ---------- */
+
+/** @brief Lee un archivo binario completo: cantidad = tamano del archivo / tamano del registro.
+ *  @param ok (por referencia) 1 si se leyo bien o si el archivo aun no existe (primera ejecucion). */
+void leerArchivo(const char nombre[], char *datos, int tam, int max, int &cant, int &ok) {
+    FILE *f = fopen(nombre, "rb");
+    long bytes;
+    ok = 1;
+    cant = 0;
+    if (f == NULL) return;  /* primera ejecucion: arreglo vacio */
+    fseek(f, 0, SEEK_END);
+    bytes = ftell(f);
+    rewind(f);
+    if (bytes < 0 || bytes % tam != 0 || bytes / tam > max) {
+        cout << "Error: el archivo " << nombre << " esta danado o excede la capacidad." << endl;
+        fclose(f);
+        ok = 0;
+        return;
+    }
+    cant = (int)(bytes / tam);
+    if ((int)fread(datos, tam, cant, f) != cant) {
+        cout << "Error: no se pudo leer el archivo " << nombre << "." << endl;
+        ok = 0;
+    }
+    fclose(f);
+}
+
+/** @brief Reescribe un archivo binario con "cant" registros.
+ *  @param ok (por referencia) 1 si se escribieron todos. */
+void escribirArchivo(const char nombre[], const char *datos, int tam, int cant, int &ok) {
+    FILE *f = fopen(nombre, "wb");
+    ok = 1;
+    if (f == NULL) {
+        cout << "Error: no se pudo abrir " << nombre << " para escritura." << endl;
+        ok = 0;
+        return;
+    }
+    if ((int)fwrite(datos, tam, cant, f) != cant) {
+        cout << "Error: no se pudo escribir en " << nombre << "." << endl;
+        ok = 0;
+    }
+    fclose(f);
+}
+
+/** @brief Copia un archivo origen en un archivo destino por bloques.
+ *  @param ok (por referencia) 1 si la copia se completo. */
+void copiarArchivo(const char origen[], const char destino[], int &ok) {
+    FILE *entrada = fopen(origen, "rb");
+    FILE *salida;
+    char bloque[1024];
+    int leidos;
+    ok = 1;
+    if (entrada == NULL) {
+        cout << "Error: no se pudo abrir " << origen << "." << endl;
+        ok = 0;
+        return;
+    }
+    salida = fopen(destino, "wb");
+    if (salida == NULL) {
+        cout << "Error: no se pudo crear " << destino << "." << endl;
+        fclose(entrada);
+        ok = 0;
+        return;
+    }
+    leidos = (int)fread(bloque, 1, sizeof(bloque), entrada);
+    while (leidos > 0 && ok == 1) {
+        if ((int)fwrite(bloque, 1, leidos, salida) != leidos) ok = 0;
+        leidos = (int)fread(bloque, 1, sizeof(bloque), entrada);
+    }
+    fclose(entrada);
+    fclose(salida);
+}
+
+/** @brief Arma el nombre del archivo k con un sufijo (por ejemplo ".dat" o "_backup.dat"). */
+void nombreArchivo(int k, const char sufijo[], char destino[]) {
+    copiarTexto(destino, NOMBRES[k]);
+    concatenarTexto(destino, sufijo);
+}
+
+/** @brief Lee los cuatro archivos .dat y llena los arreglos y contadores.
+ *  @param ok (por referencia) 1 si todo se leyo bien (o si no existian en la primera ejecucion). */
+void cargarDatos(Libro libros[], int &cantL, Usuario usuarios[], int &cantU,
+                 Prestamo prestamos[], int &cantP, Reserva reservas[], int &cantR, int &ok) {
+    leerArchivo("libros.dat", (char *)libros, sizeof(Libro), MAX_LIBROS, cantL, ok);
+    if (ok == 1) leerArchivo("usuarios.dat", (char *)usuarios, sizeof(Usuario), MAX_USUARIOS, cantU, ok);
+    if (ok == 1) leerArchivo("prestamos.dat", (char *)prestamos, sizeof(Prestamo), MAX_PRESTAMOS, cantP, ok);
+    if (ok == 1) leerArchivo("reservas.dat", (char *)reservas, sizeof(Reserva), MAX_RESERVAS, cantR, ok);
+    if (ok == 1) ordenarLibrosPorCodigo(libros, cantL);
+}
+
+/** @brief Reescribe los cuatro archivos .dat con el contenido de los arreglos.
+ *  @param ok (por referencia) 1 si los cuatro se guardaron bien. */
+void guardarDatos(Libro libros[], int cantL, Usuario usuarios[], int cantU,
+                  Prestamo prestamos[], int cantP, Reserva reservas[], int cantR, int &ok) {
+    int bien = 1;
+    escribirArchivo("libros.dat", (char *)libros, sizeof(Libro), cantL, ok);
+    if (ok == 0) bien = 0;
+    escribirArchivo("usuarios.dat", (char *)usuarios, sizeof(Usuario), cantU, ok);
+    if (ok == 0) bien = 0;
+    escribirArchivo("prestamos.dat", (char *)prestamos, sizeof(Prestamo), cantP, ok);
+    if (ok == 0) bien = 0;
+    escribirArchivo("reservas.dat", (char *)reservas, sizeof(Reserva), cantR, ok);
+    if (ok == 0) bien = 0;
+    ok = bien;
+}
+
+/** @brief Copia cada .dat a su archivo _backup.dat.
+ *  @param ok (por referencia) 1 si las cuatro copias se crearon. */
+void crearRespaldo(int &ok) {
+    char origen[40], destino[40];
+    ok = 1;
+    for (int k = 0; k < 4 && ok == 1; k++) {
+        nombreArchivo(k, ".dat", origen);
+        nombreArchivo(k, "_backup.dat", destino);
+        copiarArchivo(origen, destino, ok);
+    }
+    if (ok == 1) cout << "Copia de seguridad creada correctamente." << endl;
+}
+
+/** @brief Copia los _backup.dat sobre los .dat y recarga los arreglos.
+ *  @param ok (por referencia) 1 si se restauro y se cargo correctamente. */
+void restaurarRespaldo(Libro libros[], int &cantL, Usuario usuarios[], int &cantU,
+                       Prestamo prestamos[], int &cantP, Reserva reservas[], int &cantR, int &ok) {
+    char origen[40], destino[40];
+    FILE *prueba;
+    ok = 1;
+    for (int k = 0; k < 4 && ok == 1; k++) {  /* primero se comprueba que existan los cuatro respaldos */
+        nombreArchivo(k, "_backup.dat", origen);
+        prueba = fopen(origen, "rb");
+        if (prueba == NULL) {
+            cout << "Error: no existe " << origen << ". Cree primero una copia de seguridad." << endl;
+            ok = 0;
+        } else {
+            fclose(prueba);
+        }
+    }
+    for (int k = 0; k < 4 && ok == 1; k++) {
+        nombreArchivo(k, "_backup.dat", origen);
+        nombreArchivo(k, ".dat", destino);
+        copiarArchivo(origen, destino, ok);
+    }
+    if (ok == 1) cargarDatos(libros, cantL, usuarios, cantU, prestamos, cantP, reservas, cantR, ok);
+    if (ok == 1) cout << "Copia de seguridad restaurada correctamente." << endl;
+}
