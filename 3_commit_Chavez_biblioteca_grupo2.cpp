@@ -1,21 +1,14 @@
-/* ---------------------------------------------------------------------
-   SISTEMA DE GESTION DE BIBLIOTECA UNIVERSITARIA - GRUPO 2
-   Programacion de Computadoras I - UNMSM - 2026-2
-   Version en un solo archivo. Bibliotecas: iostream (entrada/salida),
-   cstdio (archivos binarios FILE*) y cstdlib (system y exit).
-   Las cadenas y el formato de salida se resuelven con funciones propias.
-   Compilar: g++ -Wall -g biblioteca_grupo2.cpp -o biblioteca
-   --------------------------------------------------------------------- */
+
 #include <iostream>
-#include <cstdio>   /* FILE, fopen, fread, fwrite, fseek, ftell, rewind, fclose */
-#include <cstdlib>  /* system, exit */
+#include <cstdio>   
+#include <cstdlib>  
 using namespace std;
 
 const int MAX_LIBROS = 500;
 const int MAX_USUARIOS = 300;
 const int MAX_PRESTAMOS = 1000;
 const int MAX_RESERVAS = 300;
-const int PLAZO_DIAS = 7;  /* dias de prestamo permitidos */
+const int PLAZO_DIAS = 7;  
 
 struct Fecha {
     int dia;
@@ -27,18 +20,18 @@ struct Libro {
     char codigo[15];
     char titulo[100];
     char autor[60];
-    int anio;  /* anio de publicacion */
-    int totales;  /* ejemplares totales */
-    int disponibles;  /* ejemplares disponibles */
-    int vecesPrestado;  /* para el reporte de mas prestados */
-    bool activo;  /* false = baja logica */
-    Fecha fechaAlta;  /* registro anidado */
+    int anio;  
+    int totales;  
+    int disponibles;  
+    int vecesPrestado;  
+    bool activo;  
+    Fecha fechaAlta;  
 };
 
 struct Usuario {
     char codigo[15];
     char nombres[80];
-    char tipo[15];  /* "Estudiante" o "Docente" */
+    char tipo[15];  
     bool sancionado;
 };
 
@@ -46,23 +39,21 @@ struct Prestamo {
     int idPrestamo;
     char codLibro[15];
     char codUsuario[15];
-    Fecha fechaSalida;  /* dia en que se presta */
-    Fecha fechaLimite;  /* fechaSalida + PLAZO_DIAS */
-    Fecha fechaDevolucion;  /* fecha real (0/0/0 si no se devolvio) */
+    Fecha fechaSalida;  
+    Fecha fechaLimite;  
+    Fecha fechaDevolucion; 
     bool devuelto;
-    float multa;  /* monto cobrado por retraso */
-};
+    float multa;  
 
-struct Reserva {  /* innovacion: lista de espera */
-    int idReserva;  /* crece en orden de llegada (cola FIFO) */
+struct Reserva {  
+    int idReserva;  
     char codLibro[15];
     char codUsuario[15];
     Fecha fechaReserva;
-    bool atendida;  /* false = sigue en espera */
+    bool atendida; 
 };
 
-/* ---------- PROTOTIPOS ---------- */
-/* Pantalla y menus (main.cpp - Guizado) */
+
 void iniciarSistema();
 void limpiarPantalla();
 void pausar();
@@ -77,37 +68,37 @@ void menuArchivos(Libro libros[], int &cantL, Usuario usuarios[], int &cantU,
                   Prestamo prestamos[], int &cantP, Reserva reservas[], int &cantR);
 void menuReservas(Reserva reservas[], int &cantR, Libro libros[], int cantL, Usuario usuarios[], int cantU);
 
-/* Cadenas propias (reemplazan a cstring) */
+
 int longitudTexto(const char t[]);
 void copiarTexto(char destino[], const char origen[]);
 void concatenarTexto(char destino[], const char origen[]);
 int compararTexto(const char a[], const char b[]);
 bool contieneTexto(const char texto[], const char buscado[]);
 
-/* Entrada y salida con formato (reemplazan a iomanip) */
+
 void escribirCampoTexto(const char texto[], int ancho);
 void escribirCampoNumero(int n, int ancho);
 void mostrarMonto(float monto);
 void mostrarFecha(Fecha f);
 
-/* Libros (libros.cpp - Guizado) */
+
 void registrarLibro(Libro libros[], int &cantL);
 void bajaLogicaLibro(Libro libros[], int cantL);
 void modificarLibro(Libro libros[], int cantL);
 void consultarLibros(Libro libros[], int cantL);
 void ordenarLibrosPorCodigo(Libro libros[], int cantL);
 
-/* Usuarios (usuarios.cpp - Huiza) */
+
 void registrarUsuario(Usuario usuarios[], int &cantU);
 void actualizarSancionUsuario(Usuario usuarios[], int cantU);
 int buscarUsuarioPorCodigo(Usuario usuarios[], int cantU, char cod[]);
 
-/* Busquedas (busquedas.cpp - Chavez / busqueda_texto.cpp - Huiza) */
+
 int busquedaBinariaRecursiva(Libro libros[], int inicio, int fin, char cod[]);
 void buscarLibrosPorAutor(Libro *ptrLibros, int cantL, char autor[]);
 void buscarLibrosPorTitulo(Libro *ptrLibros, int cantL, char palabra[]);
 
-/* Utilidades: tarifa, fechas y multas (utilidades.cpp - Huiza) */
+
 void configurarTarifaMulta(float &tarifa);
 bool validarFecha(Fecha f);
 int diferenciaDias(Fecha f1, Fecha f2);
@@ -122,23 +113,23 @@ int leerEntero(const char mensaje[], int minimo, int maximo);
 void leerTexto(const char mensaje[], char destino[], int tam);
 void leerFecha(const char mensaje[], Fecha &f);
 
-/* Prestamos y devoluciones (prestamos.cpp - Chavez) */
+
 void registrarPrestamo(Prestamo prestamos[], int &cantP, Libro libros[], int cantL,
                        Usuario usuarios[], int cantU, Reserva reservas[], int cantR);
 void registrarDevolucion(Prestamo prestamos[], int cantP, Libro libros[], int cantL,
                          Usuario usuarios[], int cantU, Reserva reservas[], int cantR, float tarifa);
 
-/* Reservas (reservas.cpp - Chavez) */
+
 void registrarReserva(Reserva reservas[], int &cantR, Libro libros[], int cantL, Usuario usuarios[], int cantU);
 int siguienteEnEspera(Reserva reservas[], int cantR, char codLibro[]);
 void consultarListaEspera(Reserva reservas[], int cantR, char codLibro[], Usuario usuarios[], int cantU);
 
-/* Reportes (reportes.cpp - Guerrero) */
+
 void reporteLibrosMasPrestados(Libro *ptrLibros, int cantL);
 void reportePrestamosVencidos(Prestamo prestamos[], int cantP, Fecha hoy);
 void historialPrestamosUsuario(Prestamo prestamos[], int cantP, char codUsuario[]);
 
-/* Archivos (archivos.cpp - Guerrero) */
+
 void leerArchivo(const char nombre[], char *datos, int tam, int max, int &cant, int &ok);
 void escribirArchivo(const char nombre[], const char *datos, int tam, int cant, int &ok);
 void copiarArchivo(const char origen[], const char destino[], int &ok);
@@ -151,7 +142,7 @@ void crearRespaldo(int &ok);
 void restaurarRespaldo(Libro libros[], int &cantL, Usuario usuarios[], int &cantU,
                        Prestamo prestamos[], int &cantP, Reserva reservas[], int &cantR, int &ok);
 
-/* Nombres base de los cuatro archivos de datos */
+
 const char *NOMBRES[4] = {"libros", "usuarios", "prestamos", "reservas"};
 
 int main() {
@@ -159,9 +150,8 @@ int main() {
     return 0;
 }
 
-/* ---------- PROGRAMA PRINCIPAL Y MENUS (Guizado) ---------- */
 
-/** @brief Crea los arreglos, carga los archivos y ejecuta el menu principal. */
+
 void iniciarSistema() {
     Libro libros[MAX_LIBROS];          int cantLibros = 0;
     Usuario usuarios[MAX_USUARIOS];    int cantUsuarios = 0;
@@ -194,7 +184,7 @@ void iniciarSistema() {
     if (ok == 1) cout << "Datos guardados. Hasta pronto." << endl;
 }
 
-/** @brief Limpia la pantalla de la consola (Windows o Linux). */
+
 void limpiarPantalla() {
 #ifdef _WIN32
     system("cls");
@@ -203,15 +193,14 @@ void limpiarPantalla() {
 #endif
 }
 
-/** @brief Detiene el programa hasta que el usuario presione Enter (Windows o Linux). */
+
 void pausar() {
     cout << "Presione Enter para continuar...";
     cin.get();
     salirSiFin();
 }
 
-/** @brief Muestra el menu principal y captura la opcion validada (0 a 8).
- *  @param opcion (por referencia) opcion elegida. */
+
 void mostrarMenuPrincipal(int &opcion) {
     cout << "======================================================" << endl;
     cout << "   SISTEMA DE GESTION DE BIBLIOTECA UNIVERSITARIA     " << endl;
@@ -365,16 +354,14 @@ void menuReservas(Reserva reservas[], int &cantR, Libro libros[], int cantL, Usu
     } while (op != 0);
 }
 
-/* ---------- CADENAS PROPIAS (reemplazan a cstring) ---------- */
 
-/** @brief Cuenta los caracteres de una cadena (sin el '\0'). */
 int longitudTexto(const char t[]) {
     int n = 0;
     while (t[n] != '\0') n++;
     return n;
 }
 
-/** @brief Copia origen en destino (incluye el '\0'). */
+
 void copiarTexto(char destino[], const char origen[]) {
     int i = 0;
     while (origen[i] != '\0') {
@@ -384,19 +371,19 @@ void copiarTexto(char destino[], const char origen[]) {
     destino[i] = '\0';
 }
 
-/** @brief Agrega origen al final de destino. */
+
 void concatenarTexto(char destino[], const char origen[]) {
     copiarTexto(destino + longitudTexto(destino), origen);
 }
 
-/** @brief Compara dos cadenas: 0 si son iguales, <0 si a va antes que b, >0 si va despues. */
+
 int compararTexto(const char a[], const char b[]) {
     int i = 0;
     while (a[i] != '\0' && a[i] == b[i]) i++;
     return (unsigned char)a[i] - (unsigned char)b[i];
 }
 
-/** @brief Indica si buscado aparece dentro de texto. */
+
 bool contieneTexto(const char texto[], const char buscado[]) {
     int n = longitudTexto(texto);
     int m = longitudTexto(buscado);
@@ -408,15 +395,13 @@ bool contieneTexto(const char texto[], const char buscado[]) {
     return false;
 }
 
-/* ---------- ENTRADA Y SALIDA CON FORMATO (reemplazan a iomanip) ---------- */
 
-/** @brief Escribe un texto y lo completa con espacios hasta ocupar "ancho" columnas. */
 void escribirCampoTexto(const char texto[], int ancho) {
     cout << texto;
     for (int i = longitudTexto(texto); i < ancho; i++) cout << ' ';
 }
 
-/** @brief Escribe un entero y lo completa con espacios hasta ocupar "ancho" columnas. */
+
 void escribirCampoNumero(int n, int ancho) {
     int digitos = 1;
     int resto = n;
@@ -432,14 +417,14 @@ void escribirCampoNumero(int n, int ancho) {
     for (int i = digitos; i < ancho; i++) cout << ' ';
 }
 
-/** @brief Muestra un monto con dos decimales. */
+
 void mostrarMonto(float monto) {
     cout.setf(ios::fixed);
     cout.precision(2);
     cout << monto;
 }
 
-/** @brief Muestra una fecha con formato dd/mm/aaaa. */
+
 void mostrarFecha(Fecha f) {
     if (f.dia < 10) cout << '0';
     cout << f.dia << "/";
@@ -451,11 +436,7 @@ void mostrarFecha(Fecha f) {
     cout << f.anio;
 }
 
-/* ---------- LIBROS (Guizado) ---------- */
 
-/** @brief Registra un libro nuevo y mantiene el arreglo ordenado por codigo.
- *  @param libros arreglo de libros.
- *  @param cantL (por referencia) cantidad de libros registrados. */
 void registrarLibro(Libro libros[], int &cantL) {
     if (cantL >= MAX_LIBROS) {
         cout << "Error: se alcanzo la capacidad maxima de libros." << endl;
@@ -481,9 +462,7 @@ void registrarLibro(Libro libros[], int &cantL) {
     cout << "Libro registrado correctamente." << endl;
 }
 
-/** @brief Da de baja logica a un libro (activo = false), sin borrar el registro.
- *  @param libros arreglo de libros.
- *  @param cantL cantidad de libros. */
+
 void bajaLogicaLibro(Libro libros[], int cantL) {
     char cod[15];
     leerTexto("Codigo del libro: ", cod, 15);
@@ -498,9 +477,7 @@ void bajaLogicaLibro(Libro libros[], int cantL) {
     }
 }
 
-/** @brief Modifica titulo, autor, anio o ejemplares de un libro activo.
- *  @param libros arreglo de libros.
- *  @param cantL cantidad de libros. */
+
 void modificarLibro(Libro libros[], int cantL) {
     char cod[15];
     leerTexto("Codigo del libro: ", cod, 15);
@@ -530,7 +507,7 @@ void modificarLibro(Libro libros[], int cantL) {
     cout << "Libro modificado correctamente." << endl;
 }
 
-/** @brief Lista los libros activos con sus ejemplares totales y disponibles. */
+
 void consultarLibros(Libro libros[], int cantL) {
     int n = 0;
     for (int i = 0; i < cantL; i++) {
@@ -554,7 +531,7 @@ void consultarLibros(Libro libros[], int cantL) {
     if (n == 0) cout << "No hay libros registrados." << endl;
 }
 
-/** @brief Ordena los libros por codigo (burbuja); precondicion de la busqueda binaria. */
+
 void ordenarLibrosPorCodigo(Libro libros[], int cantL) {
     for (int i = 0; i < cantL - 1; i++) {
         for (int j = 0; j < cantL - i - 1; j++) {
@@ -567,17 +544,13 @@ void ordenarLibrosPorCodigo(Libro libros[], int cantL) {
     }
 }
 
-/* ---------- USUARIOS (Huiza) ---------- */
 
-/** @brief Registra un estudiante o docente (codigo unico, sin sancion).
- *  @param usuarios arreglo de usuarios.
- *  @param cantU (por referencia) cantidad de usuarios. */
 void registrarUsuario(Usuario usuarios[], int &cantU) {
     if (cantU >= MAX_USUARIOS) {
         cout << "Error: se alcanzo la capacidad maxima de usuarios." << endl;
         return;
     }
-    Usuario u = {};  /* en cero: evita grabar bytes sin inicializar en el archivo */
+    Usuario u = {};  
     leerTexto("Codigo: ", u.codigo, 15);
     if (buscarUsuarioPorCodigo(usuarios, cantU, u.codigo) != -1) {
         cout << "Error: el codigo de usuario ya existe." << endl;
@@ -596,9 +569,7 @@ void registrarUsuario(Usuario usuarios[], int &cantU) {
     cout << "Usuario registrado correctamente." << endl;
 }
 
-/** @brief Sanciona a un usuario o le levanta la sancion.
- *  @param usuarios arreglo de usuarios.
- *  @param cantU cantidad de usuarios. */
+
 void actualizarSancionUsuario(Usuario usuarios[], int cantU) {
     char cod[15];
     leerTexto("Codigo del usuario: ", cod, 15);
@@ -614,8 +585,7 @@ void actualizarSancionUsuario(Usuario usuarios[], int cantU) {
     cout << (op == 1 ? "Usuario sancionado." : "Sancion levantada.") << endl;
 }
 
-/** @brief Busqueda secuencial de un usuario por codigo.
- *  @return posicion del usuario o -1 si no existe. */
+
 int buscarUsuarioPorCodigo(Usuario usuarios[], int cantU, char cod[]) {
     for (int i = 0; i < cantU; i++) {
         if (compararTexto(usuarios[i].codigo, cod) == 0) return i;
@@ -623,14 +593,7 @@ int buscarUsuarioPorCodigo(Usuario usuarios[], int cantU, char cod[]) {
     return -1;
 }
 
-/* ---------- BUSQUEDAS (Chavez y Huiza) ---------- */
 
-/** @brief Busca un libro por codigo con busqueda binaria recursiva.
- *  @param libros arreglo ordenado ascendentemente por codigo.
- *  @param inicio primer indice del rango.
- *  @param fin ultimo indice del rango.
- *  @param cod codigo buscado.
- *  @return posicion del libro o -1 si no existe. */
 int busquedaBinariaRecursiva(Libro libros[], int inicio, int fin, char cod[]) {
     if (inicio > fin) return -1;  /* caso base: no encontrado */
     int medio = inicio + (fin - inicio) / 2;
@@ -640,10 +603,7 @@ int busquedaBinariaRecursiva(Libro libros[], int inicio, int fin, char cod[]) {
     return busquedaBinariaRecursiva(libros, medio + 1, fin, cod);
 }
 
-/** @brief Muestra los libros activos cuyo autor contiene el texto ingresado.
- *  @param ptrLibros apuntador al primer libro del arreglo.
- *  @param cantL cantidad de libros.
- *  @param autor texto a buscar en el autor. */
+
 void buscarLibrosPorAutor(Libro *ptrLibros, int cantL, char autor[]) {
     int hallados = 0;
     for (Libro *p = ptrLibros; p < ptrLibros + cantL; p++) {
@@ -656,10 +616,7 @@ void buscarLibrosPorAutor(Libro *ptrLibros, int cantL, char autor[]) {
     if (hallados == 0) cout << "No se encontraron libros de ese autor." << endl;
 }
 
-/** @brief Muestra los libros activos cuyo titulo contiene la palabra ingresada.
- *  @param ptrLibros apuntador al primer libro del arreglo.
- *  @param cantL cantidad de libros.
- *  @param palabra texto a buscar en el titulo. */
+
 void buscarLibrosPorTitulo(Libro *ptrLibros, int cantL, char palabra[]) {
     int hallados = 0;
     for (Libro *p = ptrLibros; p < ptrLibros + cantL; p++) {
@@ -672,7 +629,7 @@ void buscarLibrosPorTitulo(Libro *ptrLibros, int cantL, char palabra[]) {
     if (hallados == 0) cout << "No se encontraron libros con esa palabra en el titulo." << endl;
 }
 
-/* ---------- UTILIDADES: TARIFA, FECHAS Y MULTAS (Huiza) ---------- */
+
 
 bool esBisiesto(int a) {
     return (a % 4 == 0 && a % 100 != 0) || a % 400 == 0;
@@ -684,7 +641,7 @@ int diasEnMes(int m, int a) {
     return d[m - 1];
 }
 
-/** @brief Cantidad de dias desde el 01/01/0001 hasta la fecha (para restar fechas). */
+
 int diasAbsolutos(Fecha f) {
     int a = f.anio - 1;
     int total = a * 365 + a / 4 - a / 100 + a / 400;
@@ -692,13 +649,13 @@ int diasAbsolutos(Fecha f) {
     return total + f.dia;
 }
 
-/** @brief Descarta lo que quede pendiente en la linea de entrada. */
+
 void limpiarLinea() {
     cin.clear();
     cin.ignore(10000, '\n');
 }
 
-/** @brief Si la entrada se cerro (fin de archivo), termina el programa. */
+
 void salirSiFin() {
     if (cin.eof()) {
         cout << endl << "Fin de la entrada. Cerrando el programa." << endl;
@@ -706,8 +663,7 @@ void salirSiFin() {
     }
 }
 
-/** @brief Pide una nueva tarifa de multa por dia y la guarda si es valida.
- *  @param tarifa (por referencia) tarifa en soles por dia de retraso. */
+
 void configurarTarifaMulta(float &tarifa) {
     float t;
     cout << "Tarifa actual: S/ ";
@@ -731,23 +687,19 @@ void configurarTarifaMulta(float &tarifa) {
     cout << " por dia." << endl;
 }
 
-/** @brief Comprueba que una fecha exista (considera anios bisiestos).
- *  @param f fecha a validar (por valor).
- *  @return true si es valida. */
+
 bool validarFecha(Fecha f) {
     if (f.anio < 1900 || f.anio > 2100) return false;
     if (f.mes < 1 || f.mes > 12) return false;
     return f.dia >= 1 && f.dia <= diasEnMes(f.mes, f.anio);
 }
 
-/** @brief Dias transcurridos desde f1 hasta f2.
- *  @return numero de dias (negativo si f2 es anterior a f1). */
+
 int diferenciaDias(Fecha f1, Fecha f2) {
     return diasAbsolutos(f2) - diasAbsolutos(f1);
 }
 
-/** @brief Suma plazo dias a la fecha de salida.
- *  @param limite (por referencia) fecha resultante. */
+
 void calcularFechaLimite(Fecha salida, int plazo, Fecha &limite) {
     limite = salida;
     for (int i = 0; i < plazo; i++) {
@@ -763,14 +715,13 @@ void calcularFechaLimite(Fecha salida, int plazo, Fecha &limite) {
     }
 }
 
-/** @brief Multa = dias de retraso por tarifa (0 si no hay retraso). */
+
 float calcularMulta(int diasRetraso, float tarifa) {
     if (diasRetraso <= 0) return 0;
     return diasRetraso * tarifa;
 }
 
-/** @brief Lee un entero dentro de un rango; repite hasta que sea valido.
- *  @return el numero leido. */
+
 int leerEntero(const char mensaje[], int minimo, int maximo) {
     int n;
     while (true) {
@@ -787,8 +738,7 @@ int leerEntero(const char mensaje[], int minimo, int maximo) {
     }
 }
 
-/** @brief Lee una linea de texto no vacia que quepa en destino.
- *  @param tam tamano del arreglo destino. */
+
 void leerTexto(const char mensaje[], char destino[], int tam) {
     while (true) {
         cout << mensaje;
@@ -810,8 +760,7 @@ void leerTexto(const char mensaje[], char destino[], int tam) {
     }
 }
 
-/** @brief Pide una fecha (dd mm aaaa) y repite hasta que sea valida.
- *  @param f (por referencia) fecha leida. */
+
 void leerFecha(const char mensaje[], Fecha &f) {
     while (true) {
         cout << mensaje << " (dd mm aaaa): ";
@@ -827,13 +776,7 @@ void leerFecha(const char mensaje[], Fecha &f) {
     }
 }
 
-/* ---------- PRESTAMOS Y DEVOLUCIONES (Chavez) ---------- */
 
-/** @brief Registra un prestamo validando usuario, libro, stock y lista de espera.
- *  @param prestamos arreglo de prestamos.
- *  @param cantP (por referencia) cantidad de prestamos.
- *  @param libros arreglo de libros (se actualiza el stock).
- *  @param reservas arreglo de reservas (se marca la atendida). */
 void registrarPrestamo(Prestamo prestamos[], int &cantP, Libro libros[], int cantL,
                        Usuario usuarios[], int cantU, Reserva reservas[], int cantR) {
     if (cantP >= MAX_PRESTAMOS) {
@@ -905,10 +848,7 @@ void registrarPrestamo(Prestamo prestamos[], int &cantP, Libro libros[], int can
     cout << endl;
 }
 
-/** @brief Registra la devolucion, repone stock, calcula la multa y avisa a la lista de espera.
- *  @param prestamos arreglo de prestamos.
- *  @param cantP cantidad de prestamos.
- *  @param tarifa multa por dia de retraso (por valor). */
+
 void registrarDevolucion(Prestamo prestamos[], int cantP, Libro libros[], int cantL,
                          Usuario usuarios[], int cantU, Reserva reservas[], int cantR,
                          float tarifa) {
@@ -953,11 +893,7 @@ void registrarDevolucion(Prestamo prestamos[], int cantP, Libro libros[], int ca
     }
 }
 
-/* ---------- RESERVAS - LISTA DE ESPERA (Chavez) ---------- */
 
-/** @brief Agrega una reserva al final de la cola de un libro sin ejemplares disponibles.
- *  @param reservas arreglo de reservas.
- *  @param cantR (por referencia) cantidad de reservas. */
 void registrarReserva(Reserva reservas[], int &cantR, Libro libros[], int cantL, Usuario usuarios[], int cantU) {
     if (cantR >= MAX_RESERVAS) {
         cout << "Error: se alcanzo la capacidad maxima de reservas." << endl;
@@ -997,8 +933,7 @@ void registrarReserva(Reserva reservas[], int &cantR, Libro libros[], int cantL,
     cout << "Reserva registrada correctamente." << endl;
 }
 
-/** @brief Busca la reserva pendiente mas antigua de un libro.
- *  @return posicion de la reserva o -1 si no hay lista de espera. */
+
 int siguienteEnEspera(Reserva reservas[], int cantR, char codLibro[]) {
     for (int i = 0; i < cantR; i++) {
         if (!reservas[i].atendida && compararTexto(reservas[i].codLibro, codLibro) == 0) return i;
@@ -1006,7 +941,7 @@ int siguienteEnEspera(Reserva reservas[], int cantR, char codLibro[]) {
     return -1;
 }
 
-/** @brief Muestra, en orden de llegada, los usuarios en espera de un libro. */
+
 void consultarListaEspera(Reserva reservas[], int cantR, char codLibro[], Usuario usuarios[], int cantU) {
     int n = 0;
     for (int i = 0; i < cantR; i++) {
